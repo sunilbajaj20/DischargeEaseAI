@@ -90,22 +90,24 @@ elif use_sample:
         st.text(SAMPLE_DISCHARGE_TEXT)
 
 # Resilient Dual-Cloud AI Function (Groq Primary for Instant Speed + Gemini Vision/Backup)
+# Resilient Dual-Cloud AI Function (Groq Primary + Gemini Vision/Backup)
 def get_ai_response(prompt_text, img=None):
     if not gemini_key and not groq_key:
         st.error("Please configure GROQ_API_KEY or GEMINI_API_KEY in Streamlit Secrets.")
         return None
 
-    # 1. Primary Engine: Groq Llama-3.3-70B (Instant <1s response for PDFs & Demo Text)
+    # 1. Primary Engine: Groq Production Models (Instant <1s response for PDFs & Demo Text)
     if groq_key and img is None:
-        try:
-            groq_client = Groq(api_key=groq_key)
-            chat_completion = groq_client.chat.completions.create(
-                messages=[{"role": "user", "content": prompt_text}],
-                model="llama-3.3-70b-versatile",
-            )
-            return chat_completion.choices[0].message.content
-        except Exception as e:
-            st.warning(f"Primary engine notice ({e}), switching to backup...")
+        groq_client = Groq(api_key=groq_key)
+        for groq_model in ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]:
+            try:
+                chat_completion = groq_client.chat.completions.create(
+                    messages=[{"role": "user", "content": prompt_text}],
+                    model=groq_model,
+                )
+                return chat_completion.choices[0].message.content
+            except Exception:
+                continue
 
     # 2. Vision & Backup Engine: Google Gemini (Handles Camera Photos & Backup)
     if gemini_key:
