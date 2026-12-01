@@ -89,13 +89,25 @@ elif use_sample:
     with st.expander("📄 View Raw Clinical Discharge Text (Before AI Simplification)"):
         st.text(SAMPLE_DISCHARGE_TEXT)
 
-# Resilient Dual-Cloud AI Function (Gemini Primary + Groq Instant Failover)
+# Resilient Dual-Cloud AI Function (Groq Primary for Instant Speed + Gemini Vision/Backup)
 def get_ai_response(prompt_text, img=None):
     if not gemini_key and not groq_key:
-        st.error("Please configure GEMINI_API_KEY or GROQ_API_KEY in Streamlit Secrets (or enter a key in the sidebar).")
+        st.error("Please configure GROQ_API_KEY or GEMINI_API_KEY in Streamlit Secrets.")
         return None
 
-    # 1. Primary Engine: Google Gemini (Handles PDF text & Camera Images)
+    # 1. Primary Engine: Groq Llama-3.3-70B (Instant <1s response for PDFs & Demo Text)
+    if groq_key and img is None:
+        try:
+            groq_client = Groq(api_key=groq_key)
+            chat_completion = groq_client.chat.completions.create(
+                messages=[{"role": "user", "content": prompt_text}],
+                model="llama-3.3-70b-versatile",
+            )
+            return chat_completion.choices[0].message.content
+        except Exception:
+            pass  # Silently fall back to Gemini if Groq ever hits a rate limit
+
+    # 2. Vision & Backup Engine: Google Gemini (Handles Camera Photos & Backup)
     if gemini_key:
         client = genai.Client(api_key=gemini_key)
         contents = [prompt_text, img] if img else [prompt_text]
@@ -111,19 +123,7 @@ def get_ai_response(prompt_text, img=None):
                         continue
                     break
 
-    # 2. Instant Backup Engine: Groq Llama-3.3-70B (Ultra-fast text failover)
-    if groq_key and img is None:
-        try:
-            groq_client = Groq(api_key=groq_key)
-            chat_completion = groq_client.chat.completions.create(
-                messages=[{"role": "user", "content": prompt_text}],
-                model="llama-3.3-70b-versatile",
-            )
-            return chat_completion.choices[0].message.content
-        except Exception as e:
-            st.error(f"Backup AI Notice: {e}")
-
-    st.warning("⚠️ AI servers are experiencing a brief traffic spike. Please click the button once more!")
+    st.warning("⚠️ AI servers are momentarily busy. Please click the button once more!")
     return None
 
 # Step 2: Generate Recovery Plan
