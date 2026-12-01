@@ -78,7 +78,7 @@ def get_gemini_response(prompt_text, img=None):
         return None
     client = genai.Client(api_key=api_key)
     contents = [prompt_text, img] if img else [prompt_text]
-    response = client.models.generate_content(model="gemini-2.5-flash", contents=contents)
+    response = client.models.generate_content(model="gemini-3.8-flash", contents=contents)
     return response.text
 
 # Step 2: Generate Recovery Plan
