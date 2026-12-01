@@ -52,7 +52,7 @@ groq_key = get_secret("GROQ_API_KEY")
 if gemini_key or groq_key:
     st.sidebar.success("🔒 Cloud AI Engine Connected & Ready")
 else:
-    gemini_key = st.sidebar.text_input("Enter Google AI Studio API Key", type="password").strip()
+    groq_key = st.sidebar.text_input("Enter Groq API Key", type="password").strip()
 
 target_lang = st.sidebar.selectbox("Caregiver Language", ["English", "Hindi (हिंदी)", "Marathi (मराठी)"])
 
@@ -104,8 +104,8 @@ def get_ai_response(prompt_text, img=None):
                 model="llama-3.3-70b-versatile",
             )
             return chat_completion.choices[0].message.content
-        except Exception:
-            pass  # Silently fall back to Gemini if Groq ever hits a rate limit
+        except Exception as e:
+            st.warning(f"Primary engine notice ({e}), switching to backup...")
 
     # 2. Vision & Backup Engine: Google Gemini (Handles Camera Photos & Backup)
     if gemini_key:
