@@ -7,7 +7,7 @@ from gtts import gTTS
 import io
 import time
 
-# 1. Centered layout adapts cleanly to both smartphones and laptops
+# Centered layout works cleanly on both smartphones and laptop/projector screens
 st.set_page_config(page_title="DischargeEase AI", page_icon="🏥", layout="centered")
 
 SAMPLE_DISCHARGE_TEXT = """
@@ -56,13 +56,17 @@ st.sidebar.warning(
     "**Disclaimer:** Simplifies hospital discharge notes for family understanding. Always follow your doctor's advice."
 )
 
-# Step 1: Mobile-Friendly Input & Language Bar on Main Screen
+# Step 1: Document Input
 st.subheader("1. Upload Discharge Summary")
 uploaded_file = st.file_uploader("Upload PDF or Snap Photo", type=["pdf", "jpg", "jpeg", "png"])
 use_sample = st.checkbox("Use Built-in Post-Surgery Demo Case", value=True)
 
-# Language selector directly on main screen for easy mobile access
-target_lang = st.selectbox("🌐 Select Caregiver Language", ["English", "Hindi (हिंदी)", "Marathi (मराठी)"])
+# Side-by-side Language & View Format controls
+col_set1, col_set2 = st.columns(2)
+with col_set1:
+    target_lang = st.selectbox("🌐 Caregiver Language", ["English", "Hindi (हिंदी)", "Marathi (मराठी)"])
+with col_set2:
+    view_mode = st.selectbox("📱 Display Format", ["Mobile Cards (No Scroll)", "Desktop Table View"])
 
 extracted_content = ""
 uploaded_image = None
@@ -116,24 +120,33 @@ def get_ai_response(prompt_text, img=None):
     st.warning("⚠️ AI servers are momentarily busy. Please tap the button once more!")
     return None
 
-# Step 2: Full-Width Touch-Friendly Action Button
+# Step 2: Generate Caregiver Recovery Plan
 if st.button("✨ Generate Caregiver Recovery Plan", type="primary", use_container_width=True):
     if not extracted_content and not uploaded_image:
         st.warning("Please upload a file or check the Demo Case box.")
     else:
         with st.spinner(f"Creating {target_lang} recovery guide..."):
-            # Mobile-friendly stacked card prompt (eliminates sideways table scrolling on phones!)
+            if view_mode == "Desktop Table View":
+                med_format_rule = """
+                ### 💊 1. Daily Medicine Schedule
+                Create a clean Markdown table with columns: | Medicine Name | When to Take (Exact Timing & Food Rule) | Purpose in Simple Words | Duration |
+                """
+            else:
+                med_format_rule = """
+                ### 💊 1. Daily Medicine Schedule
+                Do NOT use tables. Format each medicine as a clean mobile card:
+                * **[Medicine Name]**
+                  * ⏰ **When:** [Exact Morning/Afternoon/Night timing & Before/After food rule]
+                  * 🎯 **Why:** [Simple 1-line purpose] | ⏳ **Duration:** [Number of days]
+                """
+
             master_prompt = f"""
             You are DischargeEase AI, a compassionate hospital discharge assistant.
             Translate ALL medical abbreviations (BD, OD, AC, HS, SOS, POD) into simple, everyday language in **{target_lang}**.
             
-            IMPORTANT FORMATTING RULE: Do NOT use Markdown tables (they scroll sideways on mobile phones). Instead, use clean, scannable mobile cards with bold headings and bullet points under these 4 sections:
+            Format the output strictly into these 4 clear sections using Markdown:
             
-            ### 💊 1. Daily Medicine Schedule
-            For each medicine, format as:
-            * **[Medicine Name]**
-              * ⏰ **When:** [Exact Morning/Afternoon/Night timing & Before/After food rule]
-              * 🎯 **Why:** [Simple 1-line purpose] | ⏳ **Duration:** [Number of days]
+            {med_format_rule}
             
             ### 🥗 2. Diet, Wound Care & Activity Rules
             Short, clear bullet points for food allowed/avoided, bathing/dressing care, and physical limits.
